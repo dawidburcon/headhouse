@@ -1,1 +1,5 @@
 headhouse_library/.env
+__pycache__
+.venv
+.python-version
+.vscode/
