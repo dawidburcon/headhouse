@@ -1,6 +1,69 @@
-# headhouse
+# Headhouse
 
-Headhouse is a web application developed using Python with the Flask framework for the backend, HTML and CSS for the frontend, and Jinja2 for templating. It utilizes a MongoDB database for data storage. This application is designed to help the head of the household effectively manage their budget by providing features like user registration and login, annual expense tracking, monthly budget setting, and the ability to categorize and manage expenses. If a budget is exceeded, users will receive notifications to help them stay on top of their finances.
+Headhouse is a household budget management web app built with **Flask**, **MongoDB**, and **Jinja2**. It supports user registration & login, annual expense tracking, monthly budget setting, expense categorisation, and over-budget notifications.
+
+## Tech Stack
+
+- **Backend:** Python 3.11, Flask, PyMongo
+- **Frontend:** HTML, CSS, Jinja2
+- **Database:** MongoDB 7
+- **Containerisation:** Docker, Docker Compose
+
+## Getting Started
+
+### Prerequisites
+
+- [Docker](https://docs.docker.com/get-docker/) and [Docker Compose](https://docs.docker.com/compose/)
+
+### Setup
+
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/dawidburcon/headhouse.git
+   cd headhouse
+   ```
+
+2. Create a `.env` file in the project root:
+   ```dotenv
+   MONGO_USER=myAppUser
+   MONGO_PASSWORD=yourpassword
+   MONGO_DB=HeadhouseDB
+   MONGO_HOST=mongo
+   MONGO_PORT=27017
+   MONGO_AUTH_SOURCE=admin
+   SECRET_KEY=your-secret-key
+   ```
+
+3. Start the stack:
+   ```bash
+   docker compose up --build
+   ```
+
+4. Open [http://localhost:5000](http://localhost:5000)
+
+### Stopping
+
+```bash
+docker compose down
+```
+
+To also remove the database volume:
+```bash
+docker compose down -v
+```
+
+## Connecting with MongoDB Compass
+
+Use the following connection string (replace credentials to match your `.env`):
+```
+mongodb://myAppUser:yourpassword@localhost:27017/HeadhouseDB?authSource=admin
+```
+
+## License
+
+MIT License — see [LICENSE](LICENSE) for details.
+
+---
 
 User registration and login functionality.
 ![rejestracja](https://github.com/dawidburcon/headhouse/assets/120659342/4f017cb4-aa4b-42f5-91c9-ac9a7ffa9796)
