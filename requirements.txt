@@ -7,3 +7,5 @@ flask-security
 email_validator
 passlib
 python-dateutil
+flask-session
+redis

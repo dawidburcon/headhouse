@@ -1,3 +1,4 @@
+import json
 import uuid
 import datetime
 import functools
@@ -31,7 +32,17 @@ def date_range(selected_date: datetime.date):
     ]
     return dates
 
+def invalidate_user_cache(user_id: str):
+    for key in current_app.cache.scan_iter(f"*:{user_id}:*"):
+        current_app.cache.delete(key)
+
+
 def get_total_budget(user, start_date, end_date):
+    cache_key = f"total_budget:{user._id}:{start_date}:{end_date}"
+    cached = current_app.cache.get(cache_key)
+    if cached is not None:
+        return float(cached)
+
     pipeline = [
         {
             "$match": {
@@ -52,9 +63,15 @@ def get_total_budget(user, start_date, end_date):
 
     result = current_app.db.budget.aggregate(pipeline)
     total_budget = next(result, {"total_budget": 0})["total_budget"]
+    current_app.cache.setex(cache_key, 300, total_budget)
     return total_budget
 
 def get_total_expenses(user, start_date, end_date):
+    cache_key = f"total_expenses:{user._id}:{start_date}:{end_date}"
+    cached = current_app.cache.get(cache_key)
+    if cached is not None:
+        return float(cached)
+
     pipeline = [
         {
             "$match": {
@@ -75,9 +92,15 @@ def get_total_expenses(user, start_date, end_date):
 
     result = current_app.db.expense.aggregate(pipeline)
     total_expenses = next(result, {"total_expenses": 0})["total_expenses"]
+    current_app.cache.setex(cache_key, 300, total_expenses)
     return total_expenses
 
 def get_category_expenses(user, start_date, end_date):
+    cache_key = f"category_expenses:{user._id}:{start_date}:{end_date}"
+    cached = current_app.cache.get(cache_key)
+    if cached is not None:
+        return json.loads(cached)
+
     pipeline = [
         {
             "$match": {
@@ -99,6 +122,7 @@ def get_category_expenses(user, start_date, end_date):
     result = current_app.db.expense.aggregate(pipeline)
     category_expenses = {category["_id"]: category["total_amount"] for category in result}
     sorted_category_expenses = dict(sorted(category_expenses.items(), key=lambda item: item[1], reverse=True))
+    current_app.cache.setex(cache_key, 300, json.dumps(sorted_category_expenses))
     return sorted_category_expenses
 
 def login_required(route):
@@ -138,8 +162,17 @@ def login():
     if session.get("email"):
         return redirect(url_for(".index"))
 
+    ip_key = f"login_attempts:{request.remote_addr}"
+    attempts = current_app.cache.get(ip_key)
+    if attempts and int(attempts) >= 5:
+        flash("Too many login attempts. Please try again in 5 minutes.", "danger")
+        return render_template("login.html", title="HeadHouse - Login", form=LoginForm())
+
     form = LoginForm()
     if form.validate_on_submit():
+        current_app.cache.incr(ip_key)
+        current_app.cache.expire(ip_key, 300)
+
         user_data = current_app.db.user.find_one({"email": form.email.data})
         if not user_data:
             flash("Login credentials not correct", category="danger")
@@ -148,6 +181,7 @@ def login():
         user = User(**user_data)
 
         if user and pbkdf2_sha256.verify(form.password.data, user.password):
+            current_app.cache.delete(ip_key)
             session["user_id"] = user._id
             session["email"] = user.email
 
@@ -279,6 +313,7 @@ def set_budget(date):
             {"_id": user_id},
             {"$push": {"budgets": budget._id}}
         )
+        invalidate_user_cache(user_id)
         flash("Budget has been saved.", "success")
 
         return redirect(url_for(".budget_manager", date=date))
@@ -308,6 +343,7 @@ def add_expense(date):
             {"_id": session["user_id"]}, 
             {"$push": {"expenses": expense._id}}
         )
+        invalidate_user_cache(session["user_id"])
 
         return redirect(url_for(".budget_manager", date=date))
 
@@ -331,6 +367,7 @@ def edit_expense(date, expense_id):
         expense.date = date
 
         current_app.db.expense.update_one({"_id": expense_id}, {"$set": asdict(expense)})
+        invalidate_user_cache(session["user_id"])
         return redirect(url_for(".budget_manager", date=date, expense_id=expense._id))
 
     return render_template(
@@ -352,6 +389,7 @@ def delete_expense(date, expense_id):
     if form.validate_on_submit():
         current_app.db.expense.delete_one({"_id": expense_id})
         current_app.db.user.update_one({"_id": user_id}, {"$pull": {"expenses": expense_id}})
+        invalidate_user_cache(user_id)
         flash("Expense deleted successfully.", "success")
         return redirect(url_for(".budget_manager", date=date))
 
