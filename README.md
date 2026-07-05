@@ -52,6 +52,20 @@ To also remove the database volume:
 docker compose down -v
 ```
 
+### Data sample injection
+
+There is provided seed script with custom data injection. If u want to search through the app without making lots of inserts.
+
+login and password is inside the script
+
+> [!CAUTION]
+> Do not use script in production!
+
+
+```bash
+docker compose exec <webapp_container_name> python seed.py
+```
+
 ## Connecting with MongoDB Compass
 
 Use the following connection string (replace credentials to match your `.env`):
